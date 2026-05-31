@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Management System - Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+</head>
+<body>
+    <div class="dashboard-container">
+        <nav class="navbar">
+            <div class="navbar-brand">
+                <div class="navbar-brand-icon">
+                    <svg viewBox="0 0 24 24"><path d="M12 3L1 9l4 2.18v6L12 21l7-3.82v-6l2-1.09V17h2V9L12 3zm6.82 6L12 12.72 5.18 9 12 5.28 18.82 9zM17 15.99l-5 2.73-5-2.73v-3.72L12 15l5-2.73v3.72z"/></svg>
+                </div>
+                  <span class="user-name" id="welcomeUser">Welcome Admin!</span>
+            </div>
+            
+            <div class="nav-right">
+                <button class="logout-btn" onclick="logout()">Logout</button>
+            </div>
+        </nav>
+        
+        <div class="main-content">
+            <!-- Stats Cards -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon students">
+                        <svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                    </div>
+                    <div class="stat-info">
+                        <h4>Total Students</h4>
+                        <div class="value" id="studentCount">0</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Add Student Form -->
+            <div class="card">
+                <div class="card-header">
+                    <h3>Add New Student</h3>
+                    <div class="card-icon">
+                        <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                    </div>
+                </div>
+                <p class="form-help"></p>
+                <div id="message" class="message"></div>
+                <form class="student-form" id="studentForm">
+                    <input type="text" id="studentName" placeholder="Student Name" required>
+                    <input type="email" id="studentEmail" placeholder="Email Address" required>
+                    <input type="text" id="studentPhone" placeholder="Phone Number">
+                    <input type="text" id="studentCourse" placeholder="Course">
+                    <button type="submit" class="btn">Add Student</button>
+                </form>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <h3>Student List</h3>
+                    <div class="card-icon">
+                        <svg viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Phone</th>
+                                <th>Course</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="studentTableBody">
+                            <!-- Students will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="emptyMessage" class="empty-message" style="display: none;">
+                    <div class="empty-message-icon">
+                        <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                    </div>
+                    <p>No students found. Add your first student above!</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Check session on page load
+        let isEditing = false;
+        let editingId = null;
+
+        fetch('/api/check-session')
+            .then(res => res.json())
+            .then(data => {
+                if (!data.loggedIn) {
+                    window.location.href = 'index.html';
+                } else {
+                    document.getElementById('welcomeUser').textContent = `Welcome ${data.username}!`;
+                    document.getElementById('userAvatar').textContent = data.username.charAt(0).toUpperCase();
+                    loadStudents();
+                }
+            });
+
+        // Load students
+        function loadStudents() {
+            fetch('/api/students')
+                .then(res => res.json())
+                .then(data => {
+                    const tbody = document.getElementById('studentTableBody');
+                    const emptyMsg = document.getElementById('emptyMessage');
+                    const countEl = document.getElementById('studentCount');
+                    
+                    countEl.textContent = data.students ? data.students.length : 0;
+                    
+                    if (data.success && data.students && data.students.length > 0) {
+                        tbody.innerHTML = data.students.map((student, index) => `
+                            <tr>
+                                <td><span class="badge badge-success">#${index + 1}</span></td>
+                                <td><strong>${student.name}</strong></td>
+                                <td>${student.email}</td>
+                                <td>${student.phone || '-'}</td>
+                                <td>${student.course || '-'}</td>
+                                <td>
+                                    <button class="action-btn edit-btn" onclick="editStudent(${student.id}, '${student.name}', '${student.email}', '${student.phone || ''}', '${student.course || ''}')">Edit</button>
+                                    <button class="action-btn delete-btn" onclick="deleteStudent(${student.id})">Delete</button>
+                                </td>
+                            </tr>
+                        `).join('');
+                        emptyMsg.style.display = 'none';
+                    } else {
+                        tbody.innerHTML = '';
+                        emptyMsg.style.display = 'block';
+                    }
+                });
+        }
+
+        // Add/Update student
+        document.getElementById('studentForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('studentName').value;
+            const email = document.getElementById('studentEmail').value;
+            const phone = document.getElementById('studentPhone').value;
+            const course = document.getElementById('studentCourse').value;
+            const messageDiv = document.getElementById('message');
+            
+            // Validate name - only characters (letters and spaces)
+            const nameRegex = /^[a-zA-Z\s]+$/;
+            if (!nameRegex.test(name)) {
+                messageDiv.textContent = 'Student name must contain only letters and spaces.';
+                messageDiv.className = 'message error';
+                return;
+            }
+            
+            // Validate course - only characters (letters and spaces)
+            if (course && !nameRegex.test(course)) {
+                messageDiv.textContent = 'Course must contain only letters and spaces.';
+                messageDiv.className = 'message error';
+                return;
+            }
+            
+            const url = isEditing ? `/api/students/${editingId}` : '/api/students';
+            const method = isEditing ? 'PUT' : 'POST';
+            
+            fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, phone, course })
+            })
+            .then(res => res.json())
+            .then(data => {
+                messageDiv.textContent = data.message;
+                messageDiv.className = 'message ' + (data.success ? 'success' : 'error');
+                
+                if (data.success) {
+                    resetForm();
+                    loadStudents();
+                }
+            });
+        });
+
+        // Edit student
+        function editStudent(id, name, email, phone, course) {
+            isEditing = true;
+            editingId = id;
+            
+            document.getElementById('studentName').value = name;
+            document.getElementById('studentEmail').value = email;
+            document.getElementById('studentPhone').value = phone;
+            document.getElementById('studentCourse').value = course;
+            
+            document.querySelector('.student-form .btn').textContent = 'Update Student';
+            window.scrollTo(0, 0);
+        }
+
+        // Delete student
+        function deleteStudent(id) {
+            if (confirm('Are you sure to delete this student?')) {
+                fetch(`/api/students/${id}`, {
+                    method: 'DELETE'
+                })
+                .then(res => res.json())
+                .then(data => {
+                    const messageDiv = document.getElementById('message');
+                    messageDiv.textContent = data.message;
+                    messageDiv.className = 'message ' + (data.success ? 'success' : 'error');
+                    loadStudents();
+                });
+            }
+        }
+
+        // Reset form
+        function resetForm() {
+            document.getElementById('studentForm').reset();
+            isEditing = false;
+            editingId = null;
+            document.querySelector('.student-form .btn').textContent = 'Add Student';
+        }
+
+        // Logout
+        function logout() {
+            fetch('/api/logout', { method: 'POST' })
+                .then(res => res.json())
+                .then(data => {
+                    window.location.href = 'index.html';
+                });
+        }
+    </script>
+</body>
+</html>
